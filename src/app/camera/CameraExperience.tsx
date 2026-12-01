@@ -16,6 +16,11 @@ import UploadFlow from "@/components/upload/UploadFlow";
 import { useCamera } from "@/hooks/useCamera";
 import { useSession } from "@/hooks/useSession";
 import { saveSessionPhotos } from "@/utils/session";
+import {
+  clearLiveClips,
+  saveLiveClips,
+  saveLiveModeEnabled,
+} from "@/utils/liveBooth";
 import { cn } from "@/lib/utils";
 import {
   getTemplateStateServerSnapshot,
@@ -50,6 +55,7 @@ export default function CameraExperience() {
     switchCamera,
     selectDevice,
     capture,
+    captureFrameBlob,
   } = useCamera();
 
   const router = useRouter();
@@ -68,8 +74,15 @@ export default function CameraExperience() {
   const initialPhotoCount = activeTemplate ? activeTemplate.slots.length : undefined;
 
   const handleComplete = useCallback(
-    (photos: string[]) => {
+    async (photos: string[], liveClips: Blob[][] = [], isLive: boolean = false) => {
       saveSessionPhotos(photos);
+      const hasLiveClips = isLive && liveClips.some((clip) => clip && clip.length > 0);
+      saveLiveModeEnabled(hasLiveClips);
+      if (hasLiveClips) {
+        await saveLiveClips(liveClips);
+      } else {
+        await clearLiveClips();
+      }
       const activeId = loadTemplateId();
       router.push(activeId ? "/film-lab" : "/review");
     },
@@ -78,8 +91,11 @@ export default function CameraExperience() {
 
   const session = useSession({
     capture,
+    captureFrameBlob,
     mirrored,
-    onComplete: handleComplete,
+    onComplete: (photos, clips) => {
+      void handleComplete(photos, clips, true);
+    },
     initialPhotoCount,
   });
 
@@ -130,6 +146,7 @@ export default function CameraExperience() {
                   mirrored={mirrored}
                   isFlashing={session.isFlashing}
                   isLoading={isLoadingCamera}
+                  isRecordingLive={session.isRecordingLive}
                 >
                   <Countdown value={session.countdownValue} />
                 </LiveCamera>
@@ -140,7 +157,7 @@ export default function CameraExperience() {
                     <div className="flex flex-col sm:flex-row items-center justify-center w-full gap-3 my-2">
                       <button
                         type="button"
-                        onClick={() => handleComplete(session.photos)}
+                        onClick={() => void handleComplete(session.photos, session.liveClips, session.liveMode)}
                         className="inline-flex h-11 sm:h-12 items-center justify-center gap-2 rounded-[14px] bg-[#4F46E5] hover:bg-[#4338CA] active:bg-[#3730A3] px-8 text-sm font-semibold text-white transition-all shadow-[0_4px_12px_rgba(79,70,229,0.2)] hover:shadow-[0_6px_20px_rgba(79,70,229,0.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2 w-full sm:w-auto"
                       >
                         Continue to Edit
@@ -209,13 +226,15 @@ export default function CameraExperience() {
                         </div>
                       )}
 
-                      {/* Primary controls: photo count + countdown */}
+                      {/* Primary controls: photo count + countdown + mode */}
                       <SessionFooter
                         phase={session.phase}
                         photoCount={session.photoCount}
                         countdownSeconds={session.countdownSeconds}
+                        liveMode={session.liveMode}
                         onPhotoCount={session.setPhotoCount}
                         onCountdownSeconds={session.setCountdownSeconds}
+                        onLiveMode={session.setLiveMode}
                         onStart={session.start}
                         canStart={canStart}
                         isTemplateActive={!!templateId}
@@ -232,6 +251,7 @@ export default function CameraExperience() {
                 total={session.photoCount}
                 onRemovePhoto={(idx) => {
                   session.setPhotos((prev) => prev.filter((_, i) => i !== idx));
+                  session.setLiveClips((prev) => prev.filter((_, i) => i !== idx));
                 }}
               />
             </div>

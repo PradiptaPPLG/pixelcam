@@ -14,16 +14,21 @@ interface SessionFooterProps {
   phase: SessionPhase;
   photoCount: number;
   countdownSeconds: number;
+  liveMode?: boolean;
   onPhotoCount: (count: number) => void;
   onCountdownSeconds: (seconds: number) => void;
+  onLiveMode?: (enabled: boolean) => void;
   onStart: () => void;
   canStart: boolean;
   isTemplateActive?: boolean;
   showStartButton?: boolean;
 }
 
+const MODE_OPTIONS = ["photo", "live"] as const;
+type CaptureMode = (typeof MODE_OPTIONS)[number];
+
 /** Segmented option control. */
-function Segmented<T extends number>({
+function Segmented<T extends string | number>({
   label,
   options,
   value,
@@ -74,8 +79,10 @@ export default function SessionFooter({
   phase,
   photoCount,
   countdownSeconds,
+  liveMode = false,
   onPhotoCount,
   onCountdownSeconds,
+  onLiveMode,
   onStart,
   canStart,
   isTemplateActive,
@@ -119,6 +126,15 @@ export default function SessionFooter({
           format={countdownLabel}
           onChange={onCountdownSeconds}
         />
+        {onLiveMode && (
+          <Segmented<CaptureMode>
+            label="Mode"
+            options={MODE_OPTIONS}
+            value={liveMode ? "live" : "photo"}
+            format={(option) => (option === "live" ? "Live 3s" : "Photo")}
+            onChange={(option) => onLiveMode(option === "live")}
+          />
+        )}
       </div>
 
       {showStartButton && (

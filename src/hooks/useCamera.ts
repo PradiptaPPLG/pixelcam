@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type CameraDeviceInfo,
   type FacingMode,
+  captureFrameBlobFromVideo,
   captureStillFromVideo,
   describeCameraError,
   isCameraSupported,
@@ -46,6 +47,8 @@ export interface UseCameraResult {
   selectDevice: (deviceId: string) => Promise<void>;
   /** Capture the current frame as a data URL. */
   capture: (mirrored: boolean) => string | null;
+  /** Capture a lightweight JPEG Blob frame for Live Booth clips. */
+  captureFrameBlob: (mirrored: boolean, canvas?: HTMLCanvasElement) => Promise<Blob | null>;
 }
 
 /**
@@ -153,6 +156,15 @@ export function useCamera(): UseCameraResult {
     [status],
   );
 
+  const captureFrameBlob = useCallback(
+    (mirrored: boolean, canvas?: HTMLCanvasElement) => {
+      const video = videoRef.current;
+      if (!video || status !== "ready") return Promise.resolve(null);
+      return captureFrameBlobFromVideo(video, { mirrored, canvas });
+    },
+    [status],
+  );
+
   // Release the camera when the component unmounts.
   useEffect(() => {
     return () => {
@@ -175,5 +187,6 @@ export function useCamera(): UseCameraResult {
     switchCamera,
     selectDevice,
     capture,
+    captureFrameBlob,
   };
 }

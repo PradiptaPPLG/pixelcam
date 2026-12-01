@@ -91,6 +91,49 @@ export function captureStillFromVideo(
   return canvas.toDataURL(type, quality);
 }
 
+/**
+ * Capture a lightweight JPEG Blob frame from the video element for Live Booth
+ * recording, reusing a provided offscreen canvas to minimize allocations.
+ */
+export function captureFrameBlobFromVideo(
+  video: HTMLVideoElement,
+  options: {
+    mirrored?: boolean;
+    maxWidth?: number;
+    quality?: number;
+    canvas?: HTMLCanvasElement;
+  } = {},
+): Promise<Blob | null> {
+  const { mirrored = false, maxWidth = 1280, quality = 0.92 } = options;
+  const srcW = video.videoWidth;
+  const srcH = video.videoHeight;
+  if (!srcW || !srcH) return Promise.resolve(null);
+
+  const scale = srcW > maxWidth ? maxWidth / srcW : 1;
+  const width = Math.round(srcW * scale);
+  const height = Math.round(srcH * scale);
+
+  const canvas = options.canvas ?? document.createElement("canvas");
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return Promise.resolve(null);
+
+  ctx.save();
+  ctx.clearRect(0, 0, width, height);
+  if (mirrored) {
+    ctx.translate(width, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(video, 0, 0, width, height);
+  ctx.restore();
+
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), "image/jpeg", quality);
+  });
+}
+
 /** Whether a picked file is an accepted image type. */
 export function isAcceptedImageFile(file: File): boolean {
   return (ACCEPTED_IMAGE_TYPES as readonly string[]).includes(file.type);

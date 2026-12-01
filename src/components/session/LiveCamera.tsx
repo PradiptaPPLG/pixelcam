@@ -9,6 +9,7 @@ interface LiveCameraProps {
   mirrored?: boolean;
   isFlashing?: boolean;
   isLoading?: boolean;
+  isRecordingLive?: boolean;
   /** Overlay content (e.g. the countdown) rendered above the feed. */
   children?: React.ReactNode;
 }
@@ -22,6 +23,7 @@ export default function LiveCamera({
   mirrored = false,
   isFlashing = false,
   isLoading = false,
+  isRecordingLive = false,
   children,
 }: LiveCameraProps) {
   return (
@@ -45,6 +47,23 @@ export default function LiveCamera({
           <span className="text-sm font-medium">Starting camera…</span>
         </div>
       )}
+
+      {/* Live Booth recording indicator */}
+      <AnimatePresence>
+        {isRecordingLive && (
+          <motion.div
+            key="live-rec"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18 }}
+            className="pointer-events-none absolute left-4 top-4 z-20 inline-flex items-center gap-2 rounded-full bg-black/65 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-white backdrop-blur-md ring-1 ring-white/15"
+          >
+            <span className="h-2 w-2 animate-pulse rounded-full bg-[#EF4444]" />
+            Live
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Overlay slot (countdown) */}
       {children}

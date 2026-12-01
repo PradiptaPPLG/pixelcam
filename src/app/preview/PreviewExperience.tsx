@@ -10,7 +10,7 @@ import {
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { Camera } from "lucide-react";
+import { Camera, Pause, Play } from "lucide-react";
 import Container from "@/components/ui/Container";
 import {
   ExportPanel,
@@ -26,6 +26,17 @@ import {
   exportNodeToImage,
   type ExportFormat,
 } from "@/utils/export";
+import {
+  LIVE_FRAME_INTERVAL_MS,
+  loadLiveClips,
+  loadLiveModeEnabled,
+} from "@/utils/liveBooth";
+import {
+  downloadBlob,
+  exportLiveStripAsGif,
+  exportLiveStripAsVideo,
+} from "@/utils/liveExport";
+import { getTemplateById } from "@/data/templatesData";
 import {
   getFilterById,
   getFilterStateServerSnapshot,
@@ -296,7 +307,44 @@ export default function PreviewExperience() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [errorToast, setErrorToast] = useState<string | null>(null);
 
+  // Live Booth state
+  const [liveClips, setLiveClips] = useState<Blob[][]>([]);
+  const [liveSlotFrames, setLiveSlotFrames] = useState<string[][]>([]);
+  const [liveFrameIndex, setLiveFrameIndex] = useState(0);
+  const [isLivePlaying, setIsLivePlaying] = useState(true);
+  const [isExportingLive, setIsExportingLive] = useState(false);
+  const [liveExportProgress, setLiveExportProgress] = useState(0);
+
+  const hasLiveClips = liveClips.some((c) => c && c.length > 0);
   const hasPhotos = photos.length > 0;
+
+  // Load Live Booth clips from IndexedDB when Live mode was used.
+  useEffect(() => {
+    if (!loadLiveModeEnabled()) return;
+    let cancelled = false;
+    let createdUrls: string[][] = [];
+
+    loadLiveClips().then((clips) => {
+      if (cancelled || clips.length === 0) return;
+      createdUrls = clips.map((slot) => slot.map((blob) => URL.createObjectURL(blob)));
+      setLiveClips(clips);
+      setLiveSlotFrames(createdUrls);
+    });
+
+    return () => {
+      cancelled = true;
+      createdUrls.forEach((slot) => slot.forEach((url) => URL.revokeObjectURL(url)));
+    };
+  }, []);
+
+  // Advance Live Booth playback frame tick.
+  useEffect(() => {
+    if (!hasLiveClips || !isLivePlaying || isPrinting) return;
+    const timer = window.setInterval(() => {
+      setLiveFrameIndex((prev) => prev + 1);
+    }, LIVE_FRAME_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [hasLiveClips, isLivePlaying, isPrinting]);
 
   // Measure the export node so the panel can show real dimensions.
   useEffect(() => {
@@ -369,6 +417,55 @@ export default function PreviewExperience() {
     [isPrinting, theme.style.paper, templateId],
   );
 
+  const handleDownloadLive = useCallback(
+    async (kind: "video" | "gif") => {
+      if (!hasLiveClips || isExportingLive || isPrinting) return;
+      setIsExportingLive(true);
+      setLiveExportProgress(0);
+
+      try {
+        const template = templateId ? getTemplateById(templateId) ?? null : null;
+        const common = {
+          liveClips,
+          fallbackPhotos: filteredPhotos,
+          template,
+          theme,
+          customization,
+          filterCss: filter.css,
+          placements: getStickerStateSnapshot(),
+          onProgress: (pct: number) => setLiveExportProgress(pct),
+        };
+
+        const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+        if (kind === "gif") {
+          const blob = await exportLiveStripAsGif(common);
+          downloadBlob(blob, `pixelcam-live-${stamp}.gif`);
+        } else {
+          const { blob, extension } = await exportLiveStripAsVideo(common);
+          downloadBlob(blob, `pixelcam-live-${stamp}.${extension}`);
+        }
+        setShowSuccess(true);
+      } catch (err) {
+        console.error(err);
+        setErrorToast("Live export failed. Please try GIF or another browser.");
+      } finally {
+        setIsExportingLive(false);
+        setLiveExportProgress(0);
+      }
+    },
+    [
+      hasLiveClips,
+      isExportingLive,
+      isPrinting,
+      templateId,
+      liveClips,
+      filteredPhotos,
+      theme,
+      customization,
+      filter.css,
+    ],
+  );
+
   if (!hasPhotos) {
     return (
       <section className="flex-1 bg-[#FAFAFA] py-16">
@@ -412,6 +509,25 @@ export default function PreviewExperience() {
               style={{ background: templateId ? "#f4f4f5" : (theme.style.canvasPattern ?? theme.style.canvas) }}
             >
               <LoadingOverlay show={false} />
+              {hasLiveClips && (
+                <button
+                  type="button"
+                  onClick={() => setIsLivePlaying((v) => !v)}
+                  className="absolute left-4 top-4 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/70 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-black/85"
+                >
+                  {isLivePlaying ? (
+                    <>
+                      <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                      Live Playing
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                      Play Live
+                    </>
+                  )}
+                </button>
+              )}
               <motion.div
                 initial={{ opacity: 0, scale: 0.98 }}
                 animate={{ opacity: 1, scale: 1 }}
@@ -425,6 +541,9 @@ export default function PreviewExperience() {
                   photos={filteredPhotos}
                   placements={getStickerStateSnapshot()}
                   templateId={templateId}
+                  liveSlotFrames={liveSlotFrames}
+                  liveFrameIndex={liveFrameIndex}
+                  isLivePlaying={hasLiveClips && isLivePlaying && !isPrinting}
                 />
               </motion.div>
             </div>
@@ -439,8 +558,13 @@ export default function PreviewExperience() {
               size={size}
               scale={EXPORT_SCALE}
               isExporting={isPrinting}
+              isLiveMode={hasLiveClips}
+              isExportingLive={isExportingLive}
+              liveExportProgress={liveExportProgress}
               onDownloadPng={() => handleDownload("png")}
               onDownloadJpg={() => handleDownload("jpeg")}
+              onDownloadVideo={() => void handleDownloadLive("video")}
+              onDownloadGif={() => void handleDownloadLive("gif")}
               onBack={() => router.push("/stickers")}
             />
 

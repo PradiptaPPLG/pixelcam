@@ -18,6 +18,10 @@ interface PreviewCanvasProps {
   /** Base strip width in CSS px. */
   width?: number;
   templateId?: string | null;
+  /** Optional Live Booth frame URLs per slot and active frame tick. */
+  liveSlotFrames?: string[][];
+  liveFrameIndex?: number;
+  isLivePlaying?: boolean;
 }
 
 const MONO_STACK =
@@ -32,7 +36,18 @@ const PHOTO_ASPECT = 3 / 4; // height / width (4:3 landscape frames)
  */
 const PreviewCanvas = forwardRef<HTMLDivElement, PreviewCanvasProps>(
   function PreviewCanvas(
-    { theme, customization, filter, photos, placements, width = DEFAULT_WIDTH, templateId },
+    {
+      theme,
+      customization,
+      filter,
+      photos,
+      placements,
+      width = DEFAULT_WIDTH,
+      templateId,
+      liveSlotFrames,
+      liveFrameIndex = 0,
+      isLivePlaying = false,
+    },
     ref,
   ) {
     const { style } = theme;
@@ -73,7 +88,12 @@ const PreviewCanvas = forwardRef<HTMLDivElement, PreviewCanvasProps>(
               explicit pixel dimensions so html2canvas captures them faithfully.
               objectFit is retained as a visual CSS fallback only. */}
           {template.slots.map((slot, i) => {
-            const src = croppedPhotos[i];
+            const slotFrames = liveSlotFrames?.[i];
+            const liveSrc =
+              isLivePlaying && slotFrames && slotFrames.length > 0
+                ? slotFrames[liveFrameIndex % slotFrames.length]
+                : null;
+            const src = liveSrc ?? croppedPhotos[i];
             const slotPxW = Math.round((slot.widthPct  / 100) * width);
             const slotPxH = Math.round((slot.heightPct / 100) * contentHeight);
             return (
@@ -103,6 +123,7 @@ const PreviewCanvas = forwardRef<HTMLDivElement, PreviewCanvasProps>(
                       left: "50%",
                       transform: "translate(-50%, -50%)",
                       objectFit: "cover",
+                      filter: liveSrc && filter.css !== "none" ? filter.css : undefined,
                     }}
                   />
                 ) : (
@@ -232,31 +253,39 @@ const PreviewCanvas = forwardRef<HTMLDivElement, PreviewCanvasProps>(
         <div
           style={{ display: "flex", flexDirection: "column", gap: style.gap }}
         >
-          {photos.map((src, index) => (
-            <div
-              key={index}
-              style={{
-                border: `${style.photoBorderWidth}px solid ${style.photoBorder}`,
-                borderRadius: photoRadius,
-                overflow: "hidden",
-                lineHeight: 0,
-                backgroundColor: style.dark ? "#000000" : "#111111",
-              }}
-            >
-              {/* Plain img (not next/image) so html2canvas captures it reliably. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={src}
-                alt={`Photo ${index + 1}`}
+          {photos.map((src, index) => {
+            const slotFrames = liveSlotFrames?.[index];
+            const liveSrc =
+              isLivePlaying && slotFrames && slotFrames.length > 0
+                ? slotFrames[liveFrameIndex % slotFrames.length]
+                : null;
+            return (
+              <div
+                key={index}
                 style={{
-                  display: "block",
-                  width: imgWidth,
-                  height: imgHeight,
-                  objectFit: "cover",
+                  border: `${style.photoBorderWidth}px solid ${style.photoBorder}`,
+                  borderRadius: photoRadius,
+                  overflow: "hidden",
+                  lineHeight: 0,
+                  backgroundColor: style.dark ? "#000000" : "#111111",
                 }}
-              />
-            </div>
-          ))}
+              >
+                {/* Plain img (not next/image) so html2canvas captures it reliably. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={liveSrc ?? src}
+                  alt={`Photo ${index + 1}`}
+                  style={{
+                    display: "block",
+                    width: imgWidth,
+                    height: imgHeight,
+                    objectFit: "cover",
+                    filter: liveSrc && filter.css !== "none" ? filter.css : undefined,
+                  }}
+                />
+              </div>
+            );
+          })}
         </div>
 
         <div
