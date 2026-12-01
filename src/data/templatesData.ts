@@ -46,7 +46,71 @@ const STRIP_3_SLOTS: PhotoSlot[] = [
   { xPct: 8.0, yPct: 67.5, widthPct: 84.0, heightPct: 27.5 },
 ];
 
+/** 4-slot strip slots for Pixelcam 1st Anniversary polka-dot frames */
+const ANNIVERSARY_4_SLOTS: PhotoSlot[] = [
+  { xPct: 7.72, yPct: 2.44,  widthPct: 85.16, heightPct: 21.39 },
+  { xPct: 8.01, yPct: 25.49, widthPct: 84.87, heightPct: 21.29 },
+  { xPct: 8.01, yPct: 48.44, widthPct: 85.16, heightPct: 21.29 },
+  { xPct: 8.01, yPct: 71.88, widthPct: 85.16, heightPct: 21.29 },
+];
+
 export const TEMPLATE_PRESETS: TemplatePreset[] = [
+  /* ── 1ST ANNIVERSARY ──────────────────────────────────────── */
+  {
+    id: "anniversary1",
+    exclusive: true,
+    usedCount: "1st Anniv",
+    name: "1st Anniversary — Cream",
+    description: "PixelCam 1st Anniversary polka-dot strip in classic cream & black.",
+    previewSrc: "/templates/anniversary1.png",
+    overlaySrc: "/templates/anniversary1.png",
+    aspectRatio: 337 / 1024,
+    slots: ANNIVERSARY_4_SLOTS,
+  },
+  {
+    id: "anniversary2",
+    exclusive: true,
+    usedCount: "1st Anniv",
+    name: "1st Anniversary — Lime",
+    description: "PixelCam 1st Anniversary polka-dot strip in vibrant neon lime.",
+    previewSrc: "/templates/anniversary2.png",
+    overlaySrc: "/templates/anniversary2.png",
+    aspectRatio: 337 / 1024,
+    slots: ANNIVERSARY_4_SLOTS,
+  },
+  {
+    id: "anniversary3",
+    exclusive: true,
+    usedCount: "1st Anniv",
+    name: "1st Anniversary — Blush",
+    description: "PixelCam 1st Anniversary polka-dot strip in soft cream & pastel pink.",
+    previewSrc: "/templates/anniversary3.png",
+    overlaySrc: "/templates/anniversary3.png",
+    aspectRatio: 337 / 1024,
+    slots: ANNIVERSARY_4_SLOTS,
+  },
+  {
+    id: "anniversary4",
+    exclusive: true,
+    usedCount: "1st Anniv",
+    name: "1st Anniversary — Sky",
+    description: "PixelCam 1st Anniversary polka-dot strip in sky blue & yellow.",
+    previewSrc: "/templates/anniversary4.png",
+    overlaySrc: "/templates/anniversary4.png",
+    aspectRatio: 337 / 1024,
+    slots: ANNIVERSARY_4_SLOTS,
+  },
+  {
+    id: "anniversary5",
+    exclusive: true,
+    usedCount: "1st Anniv",
+    name: "1st Anniversary — Cobalt",
+    description: "PixelCam 1st Anniversary polka-dot strip in deep cobalt blue.",
+    previewSrc: "/templates/anniversary5.png",
+    overlaySrc: "/templates/anniversary5.png",
+    aspectRatio: 337 / 1024,
+    slots: ANNIVERSARY_4_SLOTS,
+  },
   {
     id: "lily",
     trending: true,
